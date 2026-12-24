@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KILLER-DEALER | Party Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Cinzel for Noir Aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        noir: {
+                            950: '#050507',
+                            900: '#0a0a0f',
+                            800: '#14141d',
+                            700: '#1f1f2e',
+                            border: '#2c2c3d'
+                        },
+                        crimson: {
+                            500: '#e11d48',
+                            600: '#be123c'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #050507;
+            background-image:
+                radial-gradient(circle at 50% 0%, rgba(45, 15, 25, 0.35) 0%, transparent 55%),
+                radial-gradient(circle at 50% 100%, rgba(16, 30, 28, 0.25) 0%, transparent 55%);
+            color: #f3f4f6;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .screen {
+            display: none;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.28s ease, transform 0.28s ease;
+        }
+
+        .screen.active {
+            display: flex;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .noir-card {
+            background: rgba(16, 16, 24, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+        }
+
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.75; }
+        }
+        .animate-rolling {
+            animation: pulse-fast 0.26s infinite ease-in-out;
+        }
+
+        @keyframes reveal-pop {
+            0% { transform: scale(0.86); opacity: 0; }
+            70% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-reveal {
+            animation: reveal-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .killer-glow {
+            box-shadow: 0 0 36px rgba(225, 29, 72, 0.45), inset 0 0 20px rgba(225, 29, 72, 0.2);
+            border-color: rgba(225, 29, 72, 0.75) !important;
+        }
+        .dealer-glow {
+            box-shadow: 0 0 36px rgba(20, 184, 166, 0.32), inset 0 0 20px rgba(16, 185, 129, 0.16);
+            border-color: rgba(20, 184, 166, 0.65) !important;
+        }
+
+        .tap-ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.32);
+            transform: scale(0);
+            animation: ripple 0.55s ease-out forwards;
+            pointer-events: none;
+        }
+        @keyframes ripple {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        button {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6 select-none">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[70] px-5 py-2.5 rounded-full bg-noir-800 border border-noir-border text-sm font-medium text-gray-100 shadow-2xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2">
+        <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toast-msg">Notification</span>
+    </div>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-md mx-auto flex flex-col items-center justify-center min-h-[85vh] relative z-10">
+
+        <!-- ========================================== -->
+        <!-- 1. SETUP SCREEN                            -->
+        <!-- ========================================== -->
+        <section id="screen-setup" class="screen active w-full flex-col items-center">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-noir-800 border border-noir-border mb-4 shadow-lg">
+                    <svg class="w-9 h-9 text-crimson-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                        <path d="M2 17l10 5 10-5"/>
+                        <path d="M2 12l10 5 10-5"/>
+                    </svg>
+                </div>
+                <h1 class="font-display text-4xl sm:text-5xl font-black tracking-wider text-white">
+                    KILLER<span class="text-crimson-500">.</span>DEALER
+                </h1>
+                <p class="text-gray-400 text-sm mt-2 tracking-wide uppercase">Secret Identity Party Game</p>
+            </div>
+
+            <div class="noir-card w-full rounded-3xl p-6 sm:p-8 flex flex-col items-center">
+                <label for="player-count-input" class="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-4">
+                    Total Number of Players (2–20)
+                </label>
+
+                <div class="flex items-center justify-center gap-4 w-full mb-7">
+                    <button id="btn-dec-players" type="button" class="w-14 h-14 rounded-2xl bg-noir-800 hover:bg-noir-700 active:scale-95 border border-noir-border text-2xl font-light text-white flex items-center justify-center transition">
+                        −
+                    </button>
+
+                    <input
+                        id="player-count-input"
+                        type="number"
+                        min="2"
+                        max="20"
+                        value="4"
+                        class="w-24 h-14 rounded-2xl bg-noir-900 border border-noir-border focus:border-crimson-500 focus:outline-none text-center font-display text-4xl font-bold text-white"
+                    />
+
+                    <button id="btn-inc-players" type="button" class="w-14 h-14 rounded-2xl bg-noir-800 hover:bg-noir-700 active:scale-95 border border-noir-border text-2xl font-light text-white flex items-center justify-center transition">
+                        +
+                    </button>
+                </div>
+
+                <p class="text-xs text-gray-500 mb-6 text-center">
+                    1 random Killer per round. Everyone else is a Dealer.
+                </p>
+
+                <button id="btn-to-names" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-crimson-600 to-rose-700 hover:from-crimson-500 hover:to-rose-600 active:scale-[0.98] text-white font-semibold tracking-wider uppercase text-sm shadow-lg shadow-crimson-600/25 transition">
+                    Next: Enter Names
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 2. PLAYER NAMES SCREEN                     -->
+        <!-- ========================================== -->
+        <section id="screen-names" class="screen w-full flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-6 px-1">
+                <button id="btn-back-setup" type="button" class="px-3 py-2 rounded-xl bg-noir-800 hover:bg-noir-700 border border-noir-border text-gray-300 hover:text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    Back
+                </button>
+                <h2 class="font-display text-2xl font-bold tracking-wider text-white">Player Roster</h2>
+                <div class="w-16"></div>
+            </div>
+
+            <div class="noir-card w-full rounded-3xl p-5 sm:p-6">
+                <p class="text-xs text-gray-400 uppercase tracking-widest mb-4 text-center">
+                    Enter everyone's name
+                </p>
+
+                <div id="names-container" class="flex flex-col gap-3 max-h-[50vh] overflow-y-auto pr-1 mb-6">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <button id="btn-start-game" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-crimson-600 to-rose-700 hover:from-crimson-500 hover:to-rose-600 active:scale-[0.98] text-white font-semibold tracking-wider uppercase text-sm shadow-lg shadow-crimson-600/25 transition">
+                    Start Game
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 3. SECRET ROLLING SCREEN                   -->
+        <!-- ========================================== -->
+        <section id="screen-roll" class="screen w-full flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-5 px-2">
+                <span class="px-3 py-1 rounded-full bg-noir-800 border border-noir-border text-xs font-semibold tracking-widest text-amber-400 uppercase">
+                    Round <span id="roll-round-num">1</span>
+                </span>
+                <span class="text-xs font-medium tracking-wider text-gray-400 uppercase">
+                    Player <span id="roll-progress-current" class="text-white">1</span> / <span id="roll-progress-total">4</span>
+                </span>
+            </div>
+
+            <div id="roll-card" class="noir-card w-full rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center min-h-[380px] text-center transition-all duration-300 border">
+
+                <!-- State A: Pass Device -->
+                <div id="roll-state-pass" class="w-full flex flex-col items-center">
+                    <div class="w-20 h-20 rounded-full bg-noir-800 border border-noir-border flex items-center justify-center mb-5 shadow-inner">
+                        <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                        </svg>
+                    </div>
+                    <p class="text-xs uppercase tracking-widest text-gray-400 mb-2">Pass the device to</p>
+                    <h2 id="roll-player-name" class="font-display text-3xl sm:text-4xl font-bold text-white mb-4 break-words max-w-full">
+                        Player 1
+                    </h2>
+                    <p class="text-sm text-gray-400 mb-8 max-w-[260px]">
+                        Hide the screen from everyone else before tapping below.
+                    </p>
+                    <button id="btn-reveal-role" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 active:scale-[0.98] text-noir-950 font-bold tracking-wider uppercase text-sm shadow-lg shadow-amber-500/20 transition">
+                        Reveal My Role
+                    </button>
+                </div>
+
+                <!-- State B: Rolling Animation -->
+                <div id="roll-state-rolling" class="hidden w-full flex-col items-center">
+                    <div class="w-24 h-24 rounded-2xl bg-noir-800 border border-noir-border flex items-center justify-center mb-6 animate-rolling">
+                        <span id="rolling-glyph" class="font-display text-4xl font-black text-gray-200">?</span>
+                    </div>
+                    <p class="font-display text-xl tracking-[0.22em] text-gray-300 uppercase animate-pulse">
+                        Assigning Fate...
+                    </p>
+                </div>
+
+                <!-- State C: Role Revealed -->
+                <div id="roll-state-revealed" class="hidden w-full flex-col items-center animate-reveal">
+                    <div id="role-icon-container" class="w-24 h-24 rounded-3xl flex items-center justify-center mb-5 border">
+                        <!-- Icon injected via JS -->
+                    </div>
+                    <p class="text-xs uppercase tracking-[0.2em] text-gray-400 mb-1">You are the</p>
+                    <h2 id="role-title" class="font-display text-4xl sm:text-5xl font-black tracking-widest mb-3">
+                        KILLER
+                    </h2>
+                    <p id="role-desc" class="text-sm text-gray-300 mb-8 max-w-[260px] leading-relaxed">
+                        Eliminate quietly. Blend in with the Dealers.
+                    </p>
+                    <button id="btn-hide-next" type="button" class="w-full py-4 rounded-2xl bg-noir-800 hover:bg-noir-700 active:scale-[0.98] border border-noir-border text-white font-semibold tracking-wider uppercase text-sm transition">
+                        Hide &amp; Pass
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 5. SCOREBOARD / POINT TABLE SCREEN         -->
+        <!-- ========================================== -->
+        <section id="screen-scoreboard" class="screen w-full flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-5 px-1">
+                <div>
+                    <h2 class="font-display text-2xl font-bold tracking-wider text-white">Scoreboard</h2>
+                    <p class="text-xs text-gray-400 tracking-wider uppercase">Round <span id="score-round-num">1</span></p>
+                </div>
+                <button id="btn-open-reset" type="button" class="px-3.5 py-2 rounded-xl bg-noir-800 hover:bg-rose-950/60 border border-noir-border hover:border-rose-700/50 text-xs font-medium text-gray-300 hover:text-rose-300 transition">
+                    Reset Game
+                </button>
+            </div>
+
+            <div class="noir-card w-full rounded-3xl p-4 sm:p-5 mb-4">
+                <div class="grid grid-cols-12 gap-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 pb-3 border-b border-noir-border px-1">
+                    <div class="col-span-4">Player</div>
+                    <div class="col-span-5 text-center">Pending Pts</div>
+                    <div class="col-span-3 text-right">Total</div>
+                </div>
+
+                <div id="scoreboard-rows" class="divide-y divide-white/5 max-h-[46vh] overflow-y-auto">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <div class="w-full flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-next-round" type="button" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-crimson-600 to-rose-700 hover:from-crimson-500 hover:to-rose-600 active:scale-[0.98] text-white font-semibold tracking-wider uppercase text-xs sm:text-sm shadow-lg shadow-crimson-600/25 transition">
+                        Save &amp; Next Round
+                    </button>
+                    <button id="btn-sum-game" type="button" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 active:scale-[0.98] text-noir-950 font-bold tracking-wider uppercase text-xs sm:text-sm shadow-lg shadow-amber-500/25 transition">
+                        Sum &amp; End
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 6. FINAL STANDINGS SCREEN                  -->
+        <!-- ========================================== -->
+        <section id="screen-results" class="screen w-full flex-col items-center">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/50 mb-3 shadow-[0_0_30px_rgba(245,158,11,0.25)]">
+                    <svg class="w-9 h-9 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                        <path d="M4 22h16"/>
+                        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                    </svg>
+                </div>
+                <h2 class="font-display text-3xl sm:text-4xl font-black tracking-wider text-white">Final Standings</h2>
+                <p class="text-xs text-gray-400 tracking-widest uppercase mt-1">
+                    Game Ended After <span id="results-round-count" class="text-amber-400 font-semibold">1</span> Round(s)
+                </p>
+            </div>
+
+            <div class="noir-card w-full rounded-3xl p-4 sm:p-5 mb-5">
+                <div class="grid grid-cols-12 gap-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 pb-3 border-b border-noir-border px-2">
+                    <div class="col-span-2">Rank</div>
+                    <div class="col-span-6">Player</div>
+                    <div class="col-span-4 text-right">Total Pts</div>
+                </div>
+                <div id="results-rows" class="divide-y divide-white/5 max-h-[45vh] overflow-y-auto">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <button id="btn-new-game" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-crimson-600 to-rose-700 hover:from-crimson-500 hover:to-rose-600 active:scale-[0.98] text-white font-semibold tracking-wider uppercase text-sm shadow-lg shadow-crimson-600/25 transition">
+                New Game
+            </button>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 4. PITCH-BLACK SCREEN (DOUBLE-TAP REVEAL)  -->
+    <!-- ========================================== -->
+    <section id="screen-blackout" class="fixed inset-0 z-40 bg-black hidden flex-col items-center justify-center p-6 text-center cursor-pointer overflow-hidden">
+
+        <!-- Before Reveal -->
+        <div id="blackout-hidden-state" class="flex flex-col items-center pointer-events-none select-none">
+            <div class="w-2.5 h-2.5 rounded-full bg-gray-800 mb-6 animate-pulse"></div>
+            <p class="text-[11px] uppercase tracking-[0.35em] text-gray-500 font-medium">
+                All roles assigned
+            </p>
+            <p class="text-[11px] tracking-[0.2em] text-gray-600 mt-3 uppercase">
+                Double-tap anywhere to reveal the Killer
+            </p>
+            <div class="flex items-center gap-2 mt-6">
+                <span id="tap-dot-1" class="w-2 h-2 rounded-full bg-gray-900 transition-colors duration-200"></span>
+                <span id="tap-dot-2" class="w-2 h-2 rounded-full bg-gray-900 transition-colors duration-200"></span>
+            </div>
+        </div>
+
+        <!-- After Double-Tap Reveal -->
+        <div id="blackout-revealed-state" class="hidden flex-col items-center justify-center max-w-sm w-full animate-reveal">
+            <div class="w-20 h-20 rounded-full bg-rose-950/60 border border-crimson-500/60 flex items-center justify-center mb-6 shadow-[0_0_45px_rgba(225,29,72,0.55)]">
+                <svg class="w-10 h-10 text-crimson-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="12" r="1"/>
+                    <circle cx="15" cy="12" r="1"/>
+                    <path d="M8 20v2h8v-2"/>
+                    <path d="m12.5 17-.5-1-.5 1h1z"/>
+                    <path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/>
+                </svg>
+            </div>
+            <p class="text-xs uppercase tracking-[0.25em] text-rose-400 font-semibold mb-2">
+                Identity Exposed
+            </p>
+            <h2 id="revealed-killer-name" class="font-display text-4xl sm:text-5xl font-black text-white tracking-wide mb-2 break-words max-w-full drop-shadow-[0_0_18px_rgba(225,29,72,0.55)]">
+                Player X
+            </h2>
+            <p class="text-lg font-display font-bold tracking-[0.2em] text-crimson-500 uppercase mb-10">
+                was the KILLER!
+            </p>
+
+            <button id="btn-to-scoreboard" type="button" class="w-full py-4 rounded-2xl bg-noir-800 hover:bg-noir-700 active:scale-[0.98] border border-noir-border text-white font-semibold tracking-wider uppercase text-sm transition relative z-50">
+                Go to Scoreboard
+            </button>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- RESET CONFIRMATION MODAL                   -->
+    <!-- ========================================== -->
+    <div id="modal-reset" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="noir-card w-full max-w-xs rounded-3xl p-6 text-center animate-reveal">
+            <h3 class="font-display text-xl font-bold text-white mb-2">Reset Game?</h3>
+            <p class="text-sm text-gray-400 mb-6">
+                All player names, round progress, and total points will be cleared.
+            </p>
+            <div class="flex gap-3">
+                <button id="btn-cancel-reset" type="button" class="flex-1 py-3 rounded-xl bg-noir-800 hover:bg-noir-700 border border-noir-border text-sm font-medium text-gray-200 transition">
+                    Cancel
+                </button>
+                <button id="btn-confirm-reset" type="button" class="flex-1 py-3 rounded-xl bg-crimson-600 hover:bg-crimson-500 text-sm font-semibold text-white transition">
+                    Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- GAME LOGIC (CLEAN DOMContentLoaded)        -->
+    <!-- ========================================== -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Game State
+            const state = {
+                playerCount: 4,
+                players: [],
+                round: 1,
+                currentRollIndex: 0,
+                killerIndex: -1,
+                lastTapTime: 0,
+                isBlackoutRevealed: false,
+                rollInterval: null,
+                rollTimeout: null
+            };
+
+            // Screen Map
+            const screens = {
+                setup: document.getElementById('screen-setup'),
+                names: document.getElementById('screen-names'),
+                roll: document.getElementById('screen-roll'),
+                blackout: document.getElementById('screen-blackout'),
+                scoreboard: document.getElementById('screen-scoreboard'),
+                results: document.getElementById('screen-results')
+            };
+
+            // Helper: Escape HTML to prevent XSS in player names
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            // Helper: Toast Notification
+            const toastEl = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastDot = document.getElementById('toast-dot');
+            let toastTimer = null;
+
+            function showToast(message, type = 'success') {
+                toastMsg.textContent = message;
+                toastDot.className = 'w-2 h-2 rounded-full ' + (type === 'error' ? 'bg-crimson-500' : 'bg-emerald-400');
+                toastEl.classList.remove('opacity-0', 'pointer-events-none');
+                toastEl.classList.add('opacity-100');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('opacity-100');
+                    toastEl.classList.add('opacity-0', 'pointer-events-none');
+                }, 2200);
+            }
+
+            // Helper: Switch Screen
+            function showScreen(screenKey) {
+                Object.keys(screens).forEach((key) => {
+                    const el = screens[key];
+                    if (key === 'blackout') {
+                        if (screenKey === 'blackout') {
+                            el.classList.remove('hidden');
+                            el.classList.add('flex');
+                        } else {
+                            el.classList.remove('flex');
+                            el.classList.add('hidden');
+                        }
+                    } else {
+                        if (key === screenKey) {
+                            el.classList.add('active');
+                        } else {
+                            el.classList.remove('active');
+                        }
+                    }
+                });
+            }
+
+            // ==========================================
+            // 1. SETUP SCREEN
+            // ==========================================
+            const playerCountInput = document.getElementById('player-count-input');
+            const btnDecPlayers = document.getElementById('btn-dec-players');
+            const btnIncPlayers = document.getElementById('btn-inc-players');
+            const btnToNames = document.getElementById('btn-to-names');
+
+            function syncPlayerCount(val) {
+                let num = parseInt(val, 10);
+                if (isNaN(num)) num = 4;
+                num = Math.max(2, Math.min(20, num));
+                state.playerCount = num;
+                playerCountInput.value = String(num);
+                btnDecPlayers.classList.toggle('opacity-40', num <= 2);
+                btnIncPlayers.classList.toggle('opacity-40', num >= 20);
+            }
+
+            btnDecPlayers.addEventListener('click', () => {
+                syncPlayerCount(state.playerCount - 1);
+            });
+
+            btnIncPlayers.addEventListener('click', () => {
+                syncPlayerCount(state.playerCount + 1);
+            });
+
+            playerCountInput.addEventListener('change', () => {
+                syncPlayerCount(playerCountInput.value);
+            });
+
+            btnToNames.addEventListener('click', () => {
+                syncPlayerCount(playerCountInput.value);
+                buildNameInputs();
+                showScreen('names');
+            });
+
+            // ==========================================
+            // 2. PLAYER NAMES SCREEN
+            // ==========================================
+            const namesContainer = document.getElementById('names-container');
+            const btnBackSetup = document.getElementById('btn-back-setup');
+            const btnStartGame = document.getElementById('btn-start-game');
+
+            function buildNameInputs() {
+                namesContainer.innerHTML = '';
+                for (let i = 0; i < state.playerCount; i++) {
+                    const existingName = state.players[i] ? state.players[i].name : '';
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center gap-3';
+                    row.innerHTML = `
+                        <span class="w-7 h-7 rounded-lg bg-noir-800 border border-noir-border text-xs font-semibold text-gray-400 flex items-center justify-center shrink-0">
+                            ${i + 1}
+                        </span>
+                        <input
+                            type="text"
+                            maxlength="20"
+                            placeholder="Player ${i + 1}"
+                            value="${escapeHtml(existingName)}"
+                            data-index="${i}"
+                            class="player-name-input w-full px-4 py-3 rounded-xl bg-noir-900 border border-noir-border focus:border-crimson-500 focus:outline-none text-white placeholder-gray-600 text-sm transition"
+                        />
+                    `;
+                    namesContainer.appendChild(row);
+                }
+            }
+
+            btnBackSetup.addEventListener('click', () => {
+                showScreen('setup');
+            });
+
+            btnStartGame.addEventListener('click', () => {
+                const inputs = namesContainer.querySelectorAll('.player-name-input');
+                state.players = Array.from(inputs).map((input, idx) => ({
+                    name: input.value.trim() || `Player ${idx + 1}`,
+                    score: 0,
+                    role: 'DEALER'
+                }));
+                state.round = 1;
+                startRound();
+            });
+
+            // ==========================================
+            // 3. SECRET ROLLING SCREEN
+            // ==========================================
+            const rollRoundNum = document.getElementById('roll-round-num');
+            const rollProgressCurrent = document.getElementById('roll-progress-current');
+            const rollProgressTotal = document.getElementById('roll-progress-total');
+            const rollCard = document.getElementById('roll-card');
+
+            const rollStatePass = document.getElementById('roll-state-pass');
+            const rollStateRolling = document.getElementById('roll-state-rolling');
+            const rollStateRevealed = document.getElementById('roll-state-revealed');
+
+            const rollPlayerName = document.getElementById('roll-player-name');
+            const btnRevealRole = document.getElementById('btn-reveal-role');
+            const rollingGlyph = document.getElementById('rolling-glyph');
+            const roleIconContainer = document.getElementById('role-icon-container');
+            const roleTitle = document.getElementById('role-title');
+            const roleDesc = document.getElementById('role-desc');
+            const btnHideNext = document.getElementById('btn-hide-next');
+
+            function assignRoles() {
+                state.killerIndex = Math.floor(Math.random() * state.players.length);
+                state.players.forEach((player, idx) => {
+                    player.role = idx === state.killerIndex ? 'KILLER' : 'DEALER';
+                });
+            }
+
+            function startRound() {
+                clearInterval(state.rollInterval);
+                clearTimeout(state.rollTimeout);
+                assignRoles();
+                state.currentRollIndex = 0;
+                rollRoundNum.textContent = String(state.round);
+                rollProgressTotal.textContent = String(state.players.length);
+                preparePlayerRollView();
+                showScreen('roll');
+            }
+
+            function preparePlayerRollView() {
+                const player = state.players[state.currentRollIndex];
+                rollProgressCurrent.textContent = String(state.currentRollIndex + 1);
+                rollPlayerName.textContent = player.name;
+
+                rollCard.classList.remove('killer-glow', 'dealer-glow');
+
+                rollStatePass.classList.remove('hidden');
+                rollStatePass.classList.add('flex');
+                rollStateRolling.classList.add('hidden');
+                rollStateRolling.classList.remove('flex');
+                rollStateRevealed.classList.add('hidden');
+                rollStateRevealed.classList.remove('flex');
+
+                if (state.currentRollIndex === state.players.length - 1) {
+                    btnHideNext.textContent = 'Hide & Lock Roles';
+                } else {
+                    btnHideNext.textContent = 'Hide & Pass';
+                }
+            }
+
+            btnRevealRole.addEventListener('click', () => {
+                rollStatePass.classList.add('hidden');
+                rollStatePass.classList.remove('flex');
+                rollStateRolling.classList.remove('hidden');
+                rollStateRolling.classList.add('flex');
+
+                const glyphs = ['♠', '♥', '♦', '♣', '☠', '⚔', '?'];
+                let tick = 0;
+                clearInterval(state.rollInterval);
+                clearTimeout(state.rollTimeout);
+
+                state.rollInterval = setInterval(() => {
+                    rollingGlyph.textContent = glyphs[tick % glyphs.length];
+                    tick++;
+                }, 80);
+
+                state.rollTimeout = setTimeout(() => {
+                    clearInterval(state.rollInterval);
+                    revealCurrentPlayerRole();
+                }, 950);
+            });
+
+            function revealCurrentPlayerRole() {
+                const player = state.players[state.currentRollIndex];
+                const isKiller = player.role === 'KILLER';
+
+                rollStateRolling.classList.add('hidden');
+                rollStateRolling.classList.remove('flex');
+                rollStateRevealed.classList.remove('hidden');
+                rollStateRevealed.classList.add('flex');
+
+                if (isKiller) {
+                    rollCard.classList.add('killer-glow');
+                    roleIconContainer.className = 'w-24 h-24 rounded-3xl flex items-center justify-center mb-5 border bg-rose-950/60 border-crimson-500/70 text-crimson-500';
+                    roleIconContainer.innerHTML = `
+                        <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="12" r="1"/>
+                            <circle cx="15" cy="12" r="1"/>
+                            <path d="M8 20v2h8v-2"/>
+                            <path d="m12.5 17-.5-1-.5 1h1z"/>
+                            <path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/>
+                        </svg>
+                    `;
+                    roleTitle.textContent = 'KILLER';
+                    roleTitle.className = 'font-display text-4xl sm:text-5xl font-black tracking-widest mb-3 text-crimson-500';
+                    roleDesc.textContent = 'Eliminate quietly. Keep your identity hidden from every Dealer.';
+                } else {
+                    rollCard.classList.add('dealer-glow');
+                    roleIconContainer.className = 'w-24 h-24 rounded-3xl flex items-center justify-center mb-5 border bg-teal-950/50 border-teal-500/60 text-teal-400';
+                    roleIconContainer.innerHTML = `
+                        <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="2" width="16" height="20" rx="2"/>
+                            <path d="M12 8l2 4-2 4-2-4 2-4z"/>
+                        </svg>
+                    `;
+                    roleTitle.textContent = 'DEALER';
+                    roleTitle.className = 'font-display text-4xl sm:text-5xl font-black tracking-widest mb-3 text-teal-400';
+                    roleDesc.textContent = 'Watch closely. Outsmart the Killer before it is too late.';
+                }
+            }
+
+            btnHideNext.addEventListener('click', () => {
+                state.currentRollIndex++;
+                if (state.currentRollIndex < state.players.length) {
+                    preparePlayerRollView();
+                } else {
+                    enterBlackoutPhase();
+                }
+            });
+
+            // ==========================================
+            // 4. BLACK SCREEN DOUBLE-TAP REVEAL (500ms)
+            // ==========================================
+            const blackoutScreen = document.getElementById('screen-blackout');
+            const blackoutHiddenState = document.getElementById('blackout-hidden-state');
+            const blackoutRevealedState = document.getElementById('blackout-revealed-state');
+            const revealedKillerName = document.getElementById('revealed-killer-name');
+            const tapDot1 = document.getElementById('tap-dot-1');
+            const tapDot2 = document.getElementById('tap-dot-2');
+            const btnToScoreboard = document.getElementById('btn-to-scoreboard');
+
+            function enterBlackoutPhase() {
+                state.lastTapTime = 0;
+                state.isBlackoutRevealed = false;
+                tapDot1.className = 'w-2 h-2 rounded-full bg-gray-900 transition-colors duration-200';
+                tapDot2.className = 'w-2 h-2 rounded-full bg-gray-900 transition-colors duration-200';
+
+                blackoutHiddenState.classList.remove('hidden');
+                blackoutHiddenState.classList.add('flex');
+                blackoutRevealedState.classList.add('hidden');
+                blackoutRevealedState.classList.remove('flex');
+
+                showScreen('blackout');
+            }
+
+            function spawnRipple(x, y) {
+                const ring = document.createElement('span');
+                ring.className = 'tap-ring';
+                const size = 60;
+                ring.style.width = `${size}px`;
+                ring.style.height = `${size}px`;
+                ring.style.left = `${x - size / 2}px`;
+                ring.style.top = `${y - size / 2}px`;
+                blackoutScreen.appendChild(ring);
+                setTimeout(() => ring.remove(), 600);
+            }
+
+            blackoutScreen.addEventListener('click', (e) => {
+                if (state.isBlackoutRevealed) return;
+
+                spawnRipple(e.clientX, e.clientY);
+                const now = Date.now();
+                const delta = now - state.lastTapTime;
+
+                if (delta > 0 && delta <= 500) {
+                    tapDot1.classList.remove('bg-gray-900');
+                    tapDot1.classList.add('bg-gray-400');
+                    tapDot2.classList.remove('bg-gray-900');
+                    tapDot2.classList.add('bg-crimson-500');
+                    revealKillerOnBlackout();
+                } else {
+                    state.lastTapTime = now;
+                    tapDot1.classList.remove('bg-gray-900');
+                    tapDot1.classList.add('bg-gray-400');
+                    tapDot2.classList.remove('bg-crimson-500');
+                    tapDot2.classList.add('bg-gray-900');
+                }
+            });
+
+            function revealKillerOnBlackout() {
+                state.isBlackoutRevealed = true;
+                const killer = state.players[state.killerIndex];
+                revealedKillerName.textContent = killer ? killer.name : 'Unknown';
+
+                blackoutHiddenState.classList.add('hidden');
+                blackoutHiddenState.classList.remove('flex');
+                blackoutRevealedState.classList.remove('hidden');
+                blackoutRevealedState.classList.add('flex');
+            }
+
+            btnToScoreboard.addEventListener('click', (e) => {
+                e.stopPropagation();
+                renderScoreboard();
+                showScreen('scoreboard');
+            });
+
+            // ==========================================
+            // 5. SCOREBOARD / POINT TABLE SCREEN
+            // ==========================================
+            const scoreRoundNum = document.getElementById('score-round-num');
+            const scoreboardRows = document.getElementById('scoreboard-rows');
+            const btnNextRound = document.getElementById('btn-next-round');
+            const btnSumGame = document.getElementById('btn-sum-game');
+
+            function renderScoreboard() {
+                scoreRoundNum.textContent = String(state.round);
+                scoreboardRows.innerHTML = '';
+
+                state.players.forEach((player, idx) => {
+                    const isKiller = idx === state.killerIndex;
+                    const row = document.createElement('div');
+                    row.className = 'grid grid-cols-12 gap-2 items-center py-3 px-1';
+                    row.innerHTML = `
+                        <div class="col-span-4 flex flex-col min-w-0">
+                            <span class="text-sm font-medium text-white truncate">${escapeHtml(player.name)}</span>
+                            ${isKiller
+                                ? '<span class="text-[10px] font-semibold tracking-wider text-crimson-500 uppercase">Killer</span>'
+                                : '<span class="text-[10px] font-medium tracking-wider text-teal-400/80 uppercase">Dealer</span>'}
+                        </div>
+                        <div class="col-span-5 flex items-center justify-center gap-1">
+                            <button type="button" data-action="dec" data-idx="${idx}" class="score-step-btn px-2 h-8 rounded-lg bg-noir-800 hover:bg-noir-700 border border-noir-border text-gray-200 text-[11px] font-semibold flex items-center justify-center active:scale-95 transition">−10</button>
+                            <input type="number" id="round-pts-${idx}" value="0" class="w-12 h-8 rounded-lg bg-noir-900 border border-noir-border focus:border-amber-500 focus:outline-none text-center text-sm font-semibold text-white" />
+                            <button type="button" data-action="inc" data-idx="${idx}" class="score-step-btn px-2 h-8 rounded-lg bg-noir-800 hover:bg-noir-700 border border-noir-border text-gray-200 text-[11px] font-semibold flex items-center justify-center active:scale-95 transition">+10</button>
+                        </div>
+                        <div class="col-span-3 text-right">
+                            <span id="total-pts-${idx}" class="font-display text-lg font-bold text-amber-400">${player.score}</span>
+                        </div>
+                    `;
+                    scoreboardRows.appendChild(row);
+                });
+
+                scoreboardRows.querySelectorAll('.score-step-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const idx = btn.getAttribute('data-idx');
+                        const action = btn.getAttribute('data-action');
+                        const input = document.getElementById(`round-pts-${idx}`);
+                        if (!input) return;
+                        let val = parseInt(input.value, 10) || 0;
+                        val = action === 'inc' ? val + 10 : val - 10;
+                        input.value = String(val);
+                    });
+                });
+            }
+
+            function applyPendingRoundPoints() {
+                state.players.forEach((player, idx) => {
+                    const input = document.getElementById(`round-pts-${idx}`);
+                    if (!input) return;
+                    const delta = parseInt(input.value, 10) || 0;
+                    if (delta !== 0) {
+                        player.score += delta;
+                        const totalEl = document.getElementById(`total-pts-${idx}`);
+                        if (totalEl) totalEl.textContent = String(player.score);
+                    }
+                    input.value = '0';
+                });
+            }
+
+            btnNextRound.addEventListener('click', () => {
+                applyPendingRoundPoints();
+                state.round++;
+                showToast(`Starting Round ${state.round}`);
+                startRound();
+            });
+
+            btnSumGame.addEventListener('click', () => {
+                applyPendingRoundPoints();
+                renderResults();
+                showScreen('results');
+            });
+
+            // ==========================================
+            // 6. FINAL STANDINGS SCREEN
+            // ==========================================
+            const resultsRoundCount = document.getElementById('results-round-count');
+            const resultsRows = document.getElementById('results-rows');
+            const btnNewGame = document.getElementById('btn-new-game');
+
+            function renderResults() {
+                resultsRoundCount.textContent = String(state.round);
+                resultsRows.innerHTML = '';
+
+                const ranked = [...state.players].sort((a, b) => b.score - a.score);
+                const topScore = ranked.length > 0 ? ranked[0].score : 0;
+
+                ranked.forEach((player, idx) => {
+                    const isWinner = player.score === topScore;
+                    const row = document.createElement('div');
+                    row.className = `grid grid-cols-12 gap-2 items-center py-3.5 px-2 rounded-xl my-1 ${
+                        isWinner ? 'bg-amber-500/10 border border-amber-500/35' : ''
+                    }`;
+                    row.innerHTML = `
+                        <div class="col-span-2 flex items-center">
+                            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
+                                isWinner
+                                    ? 'bg-amber-500 text-noir-950 shadow-md shadow-amber-500/30'
+                                    : 'bg-noir-800 border border-noir-border text-gray-400'
+                            }">
+                                #${idx + 1}
+                            </span>
+                        </div>
+                        <div class="col-span-6 flex flex-col min-w-0">
+                            <span class="text-sm font-semibold ${isWinner ? 'text-amber-300' : 'text-white'} truncate">${escapeHtml(player.name)}</span>
+                            ${isWinner ? '<span class="text-[10px] font-bold tracking-widest text-amber-400/90 uppercase">Winner</span>' : ''}
+                        </div>
+                        <div class="col-span-4 text-right">
+                            <span class="font-display text-xl font-bold ${isWinner ? 'text-amber-400' : 'text-gray-200'}">${player.score}</span>
+                            <span class="text-[10px] text-gray-500 uppercase ml-1">pts</span>
+                        </div>
+                    `;
+                    resultsRows.appendChild(row);
+                });
+            }
+
+            // ==========================================
+            // RESET MODAL & NEW GAME
+            // ==========================================
+            const modalReset = document.getElementById('modal-reset');
+            const btnOpenReset = document.getElementById('btn-open-reset');
+            const btnCancelReset = document.getElementById('btn-cancel-reset');
+            const btnConfirmReset = document.getElementById('btn-confirm-reset');
+
+            function resetGame() {
+                clearInterval(state.rollInterval);
+                clearTimeout(state.rollTimeout);
+                state.players = [];
+                state.round = 1;
+                state.currentRollIndex = 0;
+                state.killerIndex = -1;
+                syncPlayerCount(4);
+                modalReset.classList.add('hidden');
+                modalReset.classList.remove('flex');
+                showScreen('setup');
+                showToast('Game reset!');
+            }
+
+            btnOpenReset.addEventListener('click', () => {
+                modalReset.classList.remove('hidden');
+                modalReset.classList.add('flex');
+            });
+
+            btnCancelReset.addEventListener('click', () => {
+                modalReset.classList.add('hidden');
+                modalReset.classList.remove('flex');
+            });
+
+            btnConfirmReset.addEventListener('click', resetGame);
+            btnNewGame.addEventListener('click', resetGame);
+
+            // Initialize Setup Screen
+            syncPlayerCount(4);
+        });
+    </script>
+</body>
+</html>
